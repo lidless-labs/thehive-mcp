@@ -28,6 +28,16 @@ describe("entry point mutation policy", () => {
       await client.connect(transport);
       const { tools } = await client.listTools();
       expect(tools).toHaveLength(57);
+      for (const toolName of ["thehive_create_observable", "thehive_create_alert_observable"]) {
+        const dataTypeSchema = tools.find((tool) => tool.name === toolName)?.inputSchema.properties?.dataType;
+        expect(dataTypeSchema, toolName).toMatchObject({
+          type: "string",
+          minLength: 1,
+          maxLength: 64,
+          description: expect.stringContaining("1 to 64 well-formed Unicode code points"),
+        });
+        expect(dataTypeSchema, toolName).not.toHaveProperty("pattern");
+      }
       const mutations = tools.filter((tool) => tool.inputSchema.properties?.dryRun);
       expect(mutations).toHaveLength(28);
       for (const tool of mutations) {
