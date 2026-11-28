@@ -1,3 +1,5 @@
+// content-guard: allow secret/api-key-assignment file
+// content-guard: allow secret/bearer-token file
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TheHiveClient } from "../src/client.js";
 

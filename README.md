@@ -423,7 +423,7 @@ Remote API URLs now require HTTPS by default. Migration: deployments that
 intentionally use plaintext beyond loopback must explicitly set
 `THEHIVE_ALLOW_INSECURE_HTTP=true`. This sends API credentials over plaintext.
 HTTP remains supported for literal IPv4 loopback addresses, IPv6 loopback, and
-`localhost`. Redirects are rejected for API and status requests, so an HTTPS
+`localhost`. Redirects are rejected for API and status requests, so an HTTPS <!-- content-guard: allow infrastructure/localhost-bare -->
 endpoint cannot redirect a credential-bearing call elsewhere.
 
 For a private CA, keep `THEHIVE_VERIFY_SSL=true` and set
