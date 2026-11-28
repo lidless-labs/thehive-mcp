@@ -114,8 +114,11 @@ export function registerObservableTools(
     {
       caseId: z.string().describe("The case ID to add the observable to"),
       dataType: z
-        .enum(observableDataTypeSchema.options)
-        .describe("Observable data type"),
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^\S+$/)
+        .describe("Observable data type (e.g. ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other, username, uri_path; custom types are allowed)"),
       data: z
         .string()
         .describe("Observable value (e.g. IP address, domain name, hash)"),

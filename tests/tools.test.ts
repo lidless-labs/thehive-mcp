@@ -574,13 +574,33 @@ describe("tool registration", () => {
       expect(listSchema.safeParse({ alertId: "~a1", limit: 500 }).success).toBe(true);
 
       const createSchema = schemaOf("thehive_create_alert_observable");
-      expect(createSchema.safeParse({ alertId: "~a1", dataType: "bogus", data: "x" }).success).toBe(false);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "org_custom_type", data: "x" }).success).toBe(true);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "", data: "x" }).success).toBe(false);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "x".repeat(65), data: "x" }).success).toBe(false);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "custom type", data: "x" }).success).toBe(false);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 9 }).success).toBe(false);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 4 }).success).toBe(true);
 
       const commentSchema = schemaOf("thehive_create_alert_comment");
       expect(commentSchema.safeParse({ alertId: "~a1", message: "" }).success).toBe(false);
       expect(commentSchema.safeParse({ alertId: "~a1" }).success).toBe(false);
+    });
+  });
+
+  describe("thehive_create_observable dataType", () => {
+    it("accepts configured custom types and rejects empty, oversized, or whitespace names", () => {
+      registerObservableTools(server, client, { allowDestructiveTools: true });
+      const call = toolSpy.mock.calls.find((c: unknown[]) => c[0] === "thehive_create_observable");
+      const schema = z.object(call?.[2] as z.ZodRawShape);
+
+      expect(schema.safeParse({ caseId: "~c1", dataType: "org_custom_type", data: "x" }).success).toBe(true);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "", data: "x" }).success).toBe(false);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "x".repeat(65), data: "x" }).success).toBe(false);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "custom type", data: "x" }).success).toBe(false);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "username", data: "x" }).success).toBe(true);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "uri_path", data: "x" }).success).toBe(true);
     });
   });
 
