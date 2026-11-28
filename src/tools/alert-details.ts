@@ -98,8 +98,7 @@ export function registerAlertDetailTools(
     "Add an observable (IOC) to an alert without promoting it to a case",
     {
       alertId: z.string().describe("The alert ID to add the observable to"),
-      dataType: observableCreateDataTypeSchema
-        .describe("Observable data type (e.g. ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other, username, uri_path; custom types are allowed)"),
+      dataType: observableCreateDataTypeSchema,
       data: z
         .string()
         .describe("Observable value (e.g. IP address, domain name, hash)"),

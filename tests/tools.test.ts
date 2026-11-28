@@ -578,8 +578,9 @@ describe("tool registration", () => {
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "😀".repeat(64), data: "x" }).success).toBe(true);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "😀".repeat(33), data: "x" }).success).toBe(true);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "😀", data: "x" }).success).toBe(true);
       for (const dataType of [
-        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "x".repeat(65), "😀".repeat(65),
+        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "\ud800", "\udc00", "x".repeat(65), "😀".repeat(65),
       ]) {
         expect(createSchema.safeParse({ alertId: "~a1", dataType, data: "x" }).success, JSON.stringify(dataType)).toBe(false);
       }
@@ -602,8 +603,9 @@ describe("tool registration", () => {
       expect(schema.safeParse({ caseId: "~c1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
       expect(schema.safeParse({ caseId: "~c1", dataType: "😀".repeat(64), data: "x" }).success).toBe(true);
       expect(schema.safeParse({ caseId: "~c1", dataType: "😀".repeat(33), data: "x" }).success).toBe(true);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "😀", data: "x" }).success).toBe(true);
       for (const dataType of [
-        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "x".repeat(65), "😀".repeat(65),
+        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "\ud800", "\udc00", "x".repeat(65), "😀".repeat(65),
       ]) {
         expect(schema.safeParse({ caseId: "~c1", dataType, data: "x" }).success, JSON.stringify(dataType)).toBe(false);
       }

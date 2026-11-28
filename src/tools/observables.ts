@@ -114,8 +114,7 @@ export function registerObservableTools(
     "Add a new observable (IOC) to a case",
     {
       caseId: z.string().describe("The case ID to add the observable to"),
-      dataType: observableCreateDataTypeSchema
-        .describe("Observable data type (e.g. ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other, username, uri_path; custom types are allowed)"),
+      dataType: observableCreateDataTypeSchema,
       data: z
         .string()
         .describe("Observable value (e.g. IP address, domain name, hash)"),
