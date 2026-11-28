@@ -4,19 +4,7 @@ import { z } from "zod";
 import type { TheHiveClient } from "../client.js";
 import { CREATE, READ_ONLY } from "./annotations.js";
 import { formatJson } from "./output.js";
-
-const observableDataTypeSchema = z.enum([
-  "ip",
-  "domain",
-  "url",
-  "mail",
-  "hash",
-  "filename",
-  "fqdn",
-  "user-agent",
-  "regexp",
-  "other",
-]);
+import { observableDataTypeSchema } from "./observables.js";
 
 function jsonResult(value: unknown) {
   return {
@@ -97,9 +85,7 @@ export function registerAlertDetailTools(
     "Add an observable (IOC) to an alert without promoting it to a case",
     {
       alertId: z.string().describe("The alert ID to add the observable to"),
-      dataType: z
-        .enum(observableDataTypeSchema.options)
-        .describe("Observable data type"),
+      dataType: observableDataTypeSchema,
       data: z
         .string()
         .describe("Observable value (e.g. IP address, domain name, hash)"),

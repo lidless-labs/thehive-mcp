@@ -484,6 +484,34 @@ describe("tool registration", () => {
       expect(result.content[0]?.text).toContain("access denied");
     });
   });
+  describe("observable data types", () => {
+    const schemaOf = (name: string) => {
+      registerObservableTools(server, client, { allowDestructiveTools: true });
+      registerAlertDetailTools(server, client, { allowDestructiveTools: true });
+      const call = toolSpy.mock.calls.find((c: unknown[]) => c[0] === name);
+      return z.object(call?.[2] as z.ZodRawShape);
+    };
+
+    it("accepts custom TheHive types on both create tools and bounds the name", () => {
+      const caseTool = schemaOf("thehive_create_observable");
+      const alertTool = schemaOf("thehive_create_alert_observable");
+
+      for (const schema of [caseTool, alertTool]) {
+        const args = (dataType: string) => ({
+          caseId: "~c1",
+          alertId: "~a1",
+          data: "192.0.2.10",
+          dataType,
+        });
+
+        expect(schema.safeParse(args("organisation-specific-type")).success).toBe(true);
+        expect(schema.safeParse(args("username")).success).toBe(true);
+        expect(schema.safeParse(args("")).success).toBe(false);
+        expect(schema.safeParse(args("a".repeat(65))).success).toBe(false);
+        expect(schema.safeParse(args("two words")).success).toBe(false);
+      }
+    });
+  });
   describe("alert detail tools", () => {
     type ToolResult = { isError?: boolean; content: Array<{ text: string }> };
     const handlerOf = (name: string) => {
@@ -574,7 +602,7 @@ describe("tool registration", () => {
       expect(listSchema.safeParse({ alertId: "~a1", limit: 500 }).success).toBe(true);
 
       const createSchema = schemaOf("thehive_create_alert_observable");
-      expect(createSchema.safeParse({ alertId: "~a1", dataType: "bogus", data: "x" }).success).toBe(false);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "", data: "x" }).success).toBe(false);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 9 }).success).toBe(false);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 4 }).success).toBe(true);
 

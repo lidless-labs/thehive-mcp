@@ -5,18 +5,15 @@ import type { TheHiveClient } from "../client.js";
 import { formatJson } from "./output.js";
 import { CREATE, READ_ONLY, UPDATE } from "./annotations.js";
 
-const observableDataTypeSchema = z.enum([
-  "ip",
-  "domain",
-  "url",
-  "mail",
-  "hash",
-  "filename",
-  "fqdn",
-  "user-agent",
-  "regexp",
-  "other",
-]);
+export const observableDataTypeSchema = z
+  .string()
+  .min(1, "Observable data type cannot be empty")
+  .max(64, "Observable data type is limited to 64 characters")
+  .regex(/^\S+$/, "Observable data type cannot contain whitespace")
+  .describe(
+    "Observable data type. Common types: ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other. " +
+      "Any custom type configured in TheHive is also accepted (1-64 characters, no whitespace); TheHive validates the name.",
+  );
 
 export function registerObservableTools(
   server: McpServer,
@@ -28,12 +25,7 @@ export function registerObservableTools(
     "List observables (IOCs) for a specific case",
     {
       caseId: z.string().describe("The case ID to list observables for"),
-      dataType: z
-        .enum(observableDataTypeSchema.options)
-        .optional()
-        .describe(
-          "Filter by data type: ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other",
-        ),
+      dataType: observableDataTypeSchema.optional(),
       ioc: z
         .boolean()
         .optional()
@@ -113,9 +105,7 @@ export function registerObservableTools(
     "Add a new observable (IOC) to a case",
     {
       caseId: z.string().describe("The case ID to add the observable to"),
-      dataType: z
-        .enum(observableDataTypeSchema.options)
-        .describe("Observable data type"),
+      dataType: observableDataTypeSchema,
       data: z
         .string()
         .describe("Observable value (e.g. IP address, domain name, hash)"),
@@ -284,9 +274,7 @@ export function registerObservableTools(
     "Add multiple observables of the same type to a case in one request. More efficient than creating one at a time.",
     {
       caseId: z.string().describe("The case ID to add observables to"),
-      dataType: z
-        .enum(observableDataTypeSchema.options)
-        .describe("Observable data type (all items must be the same type)"),
+      dataType: observableDataTypeSchema,
       data: z
         .array(z.string())
         .min(1)
@@ -362,10 +350,7 @@ export function registerObservableTools(
     "thehive_search_observables",
     "Search observables across all cases",
     {
-      dataType: z
-        .enum(observableDataTypeSchema.options)
-        .optional()
-        .describe("Filter by data type"),
+      dataType: observableDataTypeSchema.optional(),
       data: z
         .string()
         .optional()

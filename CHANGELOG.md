@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Observable `dataType` accepts any name TheHive has configured (1-64 characters, no whitespace) instead of a fixed list of ten, on `thehive_create_observable`, `thehive_create_alert_observable`, `thehive_create_observable_bulk` and the observable list and search filters.
 - `thehive_bulk_assign_cases` and `thehive_bulk_close_cases` now require `THEHIVE_ALLOW_DESTRUCTIVE_TOOLS=true`, matching the other tools that change many records at once.
 - Bulk case tools issue at most 5 concurrent upstream requests.
 - JSON tool output uses a 90,000 UTF-8 byte budget and stays parseable when truncated. Oversized arrays are truncated without formatting the full array. The upstream response body limit remains 10 MB.
