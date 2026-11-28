@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { TheHiveClient } from "../client.js";
 import { formatJson } from "./output.js";
 import { CREATE, READ_ONLY, UPDATE } from "./annotations.js";
+import { observableCreateDataTypeSchema } from "./observable-types.js";
 
 const observableDataTypeSchema = z.enum([
   "ip",
@@ -113,11 +114,7 @@ export function registerObservableTools(
     "Add a new observable (IOC) to a case",
     {
       caseId: z.string().describe("The case ID to add the observable to"),
-      dataType: z
-        .string()
-        .min(1)
-        .max(64)
-        .regex(/^\S+$/)
+      dataType: observableCreateDataTypeSchema
         .describe("Observable data type (e.g. ip, domain, url, mail, hash, filename, fqdn, user-agent, regexp, other, username, uri_path; custom types are allowed)"),
       data: z
         .string()

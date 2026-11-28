@@ -576,9 +576,13 @@ describe("tool registration", () => {
       const createSchema = schemaOf("thehive_create_alert_observable");
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "org_custom_type", data: "x" }).success).toBe(true);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
-      expect(createSchema.safeParse({ alertId: "~a1", dataType: "", data: "x" }).success).toBe(false);
-      expect(createSchema.safeParse({ alertId: "~a1", dataType: "x".repeat(65), data: "x" }).success).toBe(false);
-      expect(createSchema.safeParse({ alertId: "~a1", dataType: "custom type", data: "x" }).success).toBe(false);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "😀".repeat(64), data: "x" }).success).toBe(true);
+      expect(createSchema.safeParse({ alertId: "~a1", dataType: "😀".repeat(33), data: "x" }).success).toBe(true);
+      for (const dataType of [
+        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "x".repeat(65), "😀".repeat(65),
+      ]) {
+        expect(createSchema.safeParse({ alertId: "~a1", dataType, data: "x" }).success, JSON.stringify(dataType)).toBe(false);
+      }
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 9 }).success).toBe(false);
       expect(createSchema.safeParse({ alertId: "~a1", dataType: "ip", data: "x", tlp: 4 }).success).toBe(true);
 
@@ -596,9 +600,13 @@ describe("tool registration", () => {
 
       expect(schema.safeParse({ caseId: "~c1", dataType: "org_custom_type", data: "x" }).success).toBe(true);
       expect(schema.safeParse({ caseId: "~c1", dataType: "x".repeat(64), data: "x" }).success).toBe(true);
-      expect(schema.safeParse({ caseId: "~c1", dataType: "", data: "x" }).success).toBe(false);
-      expect(schema.safeParse({ caseId: "~c1", dataType: "x".repeat(65), data: "x" }).success).toBe(false);
-      expect(schema.safeParse({ caseId: "~c1", dataType: "custom type", data: "x" }).success).toBe(false);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "😀".repeat(64), data: "x" }).success).toBe(true);
+      expect(schema.safeParse({ caseId: "~c1", dataType: "😀".repeat(33), data: "x" }).success).toBe(true);
+      for (const dataType of [
+        "", "custom type", "\u0085", "\u3000", "\0", "\u202e", "x".repeat(65), "😀".repeat(65),
+      ]) {
+        expect(schema.safeParse({ caseId: "~c1", dataType, data: "x" }).success, JSON.stringify(dataType)).toBe(false);
+      }
       expect(schema.safeParse({ caseId: "~c1", dataType: "username", data: "x" }).success).toBe(true);
       expect(schema.safeParse({ caseId: "~c1", dataType: "uri_path", data: "x" }).success).toBe(true);
     });
