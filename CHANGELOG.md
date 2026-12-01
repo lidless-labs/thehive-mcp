@@ -7,6 +7,7 @@
 - Bulk case tools issue at most 5 concurrent upstream requests.
 - JSON tool output uses a 90,000 UTF-8 byte budget and stays parseable when truncated. Oversized arrays are truncated without formatting the full array. The upstream response body limit remains 10 MB.
 - Cortex wait tools use a 50-second deadline and return the job ID when available so polling can resume.
+- Cortex analyzer submissions advertise `destructiveHint: true` for client approval, and all Cortex connector tools advertise `openWorldHint: true`.
 
 ### Fixed
 - Case, alert, and observable tools accept TLP 2.0 Red (`4`).
