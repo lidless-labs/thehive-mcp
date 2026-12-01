@@ -40,14 +40,14 @@ export const DESTRUCTIVE: ToolAnnotations = {
   openWorldHint: false,
 };
 
-/** Reads data via a Cortex analyzer that may contact third-party services. */
+/** Reads data through an external integration such as the Cortex connector. */
 export const READ_ONLY_OPEN_WORLD: ToolAnnotations = {
   ...READ_ONLY,
   openWorldHint: true,
 };
 
-/** Submits observables to a Cortex analyzer that may contact third-party services. */
-export const CREATE_OPEN_WORLD: ToolAnnotations = {
-  ...CREATE,
+/** Submits work to an external integration that may disclose data or cause side effects. */
+export const DESTRUCTIVE_OPEN_WORLD: ToolAnnotations = {
+  ...DESTRUCTIVE,
   openWorldHint: true,
 };

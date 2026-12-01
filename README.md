@@ -392,6 +392,13 @@ custom fields, flags, comments, task logs, bulk operations, and Cortex analyzers
 and responders. Classification uses an explicit reviewed read inventory,
 independent of MCP annotations. Unknown tool names receive the mutation policy.
 
+MCP `tools/list` explicitly advertises `readOnlyHint` and `destructiveHint` for
+every tool. Executor v2 uses `destructiveHint: true` to request client-side
+approval. That hint is set on deletes, case merges, bulk case changes, alert
+promotion, and Cortex analyzer and responder submissions. All Cortex connector
+tools advertise `openWorldHint: true`. Cortex lookups and job polling are
+read-only. The server applies its mutation controls independently of these hints.
+
 After enabling the flag, mutating calls preview their tool, targets, and
 parameters locally by default. Preview sends no network requests and does not
 validate target existence or permissions. Review the plan with the operator.

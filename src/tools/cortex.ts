@@ -8,9 +8,8 @@ import {
 } from "../client.js";
 import { formatJson } from "./output.js";
 import {
-  CREATE_OPEN_WORLD,
-  DESTRUCTIVE,
-  READ_ONLY,
+  DESTRUCTIVE_OPEN_WORLD,
+  READ_ONLY_OPEN_WORLD,
 } from "./annotations.js";
 import { registerTool, type ToolSafetyOptions } from "./safety.js";
 
@@ -35,7 +34,7 @@ export function registerCortexTools(
         .optional()
         .describe("Filter analyzers by observable data type (e.g. ip, domain, hash)"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ dataType }) => {
       try {
         const analyzers = await client.listAnalyzers(dataType);
@@ -69,7 +68,7 @@ export function registerCortexTools(
         .string()
         .describe("The observable ID to find enrichment analyzers for"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ observableId }) => {
       try {
         const observable = await client.getObservable(observableId);
@@ -128,7 +127,7 @@ export function registerCortexTools(
         .string()
         .describe("The observable ID to analyze"),
     },
-    CREATE_OPEN_WORLD,
+    DESTRUCTIVE_OPEN_WORLD,
     async ({ analyzerId, cortexId, observableId }) => {
       try {
         const job = await client.runAnalyzer(analyzerId, cortexId, observableId);
@@ -182,7 +181,7 @@ export function registerCortexTools(
         .optional()
         .describe("Polling interval in milliseconds (default: 2000)"),
     },
-    CREATE_OPEN_WORLD,
+    DESTRUCTIVE_OPEN_WORLD,
     async ({ analyzerId, cortexId, observableId, maxAttempts, intervalMs }) => {
       let jobId: string | undefined;
       try {
@@ -249,7 +248,7 @@ export function registerCortexTools(
         .string()
         .describe("The Cortex job ID"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ jobId }) => {
       try {
         const job = await client.getJob(jobId);
@@ -297,7 +296,7 @@ export function registerCortexTools(
         .optional()
         .describe("Polling interval in milliseconds (default: 2000)"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ jobId, maxAttempts, intervalMs }) => {
       try {
         const job = await client.waitForJob(jobId, { maxAttempts, intervalMs });
@@ -344,7 +343,7 @@ export function registerCortexTools(
         .optional()
         .describe("Include the raw report object in the response (default: false)"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ jobId, includeRawReport }) => {
       try {
         const job = await client.getJob(jobId);
@@ -383,7 +382,7 @@ export function registerCortexTools(
       entityType: entityTypeSchema,
       entityId: z.string().min(1).describe("The ID of the entity"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ entityType, entityId }) => {
       try {
         const responders = await client.listResponders(entityType, entityId);
@@ -429,7 +428,7 @@ export function registerCortexTools(
         .optional()
         .describe("TLP 2.0 to apply to the action: 0=Clear, 1=Green, 2=Amber, 3=Amber+Strict, 4=Red"),
     },
-    { ...DESTRUCTIVE, openWorldHint: true },
+    DESTRUCTIVE_OPEN_WORLD,
     async ({ responderId, cortexId, objectType, objectId, parameters, tlp }) => {
       try {
         const action = await client.runResponder({
@@ -464,7 +463,7 @@ export function registerCortexTools(
       entityType: entityTypeSchema,
       entityId: z.string().min(1).describe("The ID of the entity"),
     },
-    READ_ONLY,
+    READ_ONLY_OPEN_WORLD,
     async ({ entityType, entityId }) => {
       try {
         const actions = await client.listActions(entityType, entityId);
