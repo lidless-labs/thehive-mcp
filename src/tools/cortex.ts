@@ -314,7 +314,7 @@ export function registerCortexTools(
           ],
         };
       } catch (error) {
-        if (error instanceof CortexWaitDeadlineError || status !== undefined) {
+        if (error instanceof CortexWaitDeadlineError || error instanceof TheHiveRequestTimeoutError || status !== undefined) {
           return {
             isError: true,
             content: [{ type: "text" as const, text: formatJson({

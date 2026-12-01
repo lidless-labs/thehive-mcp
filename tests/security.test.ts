@@ -288,6 +288,25 @@ describe("Cortex wait deadlines", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each([undefined, "InProgress"])("retains the job ID when a poll times out after status %s", async (status) => {
+    vi.useFakeTimers();
+    const { tools, fetchSpy } = setup(false);
+    if (status) fetchSpy.mockResolvedValueOnce(Response.json({ _id: "~upstream", status }));
+    fetchSpy.mockImplementationOnce(async (_url: string, { signal }: RequestInit) => new Promise((_resolve, reject) => {
+      signal!.addEventListener("abort", () => reject(signal!.reason), { once: true });
+    }));
+    const result = tools.get("thehive_wait_for_job")({ jobId: "~supplied", intervalMs: 100 });
+
+    await vi.advanceTimersByTimeAsync(config.timeout + (status ? 100 : 0));
+    const reply = await result;
+    expect(reply.isError).toBe(true);
+    const { data } = JSON.parse(reply.content[0].text);
+    expect(data.jobId).toBe("~supplied");
+    expect(data.status).toBe(status);
+    expect(fetchSpy).toHaveBeenCalledTimes(status ? 2 : 1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("counts submission and response-body time in one budget and retains the job ID", async () => {
     vi.useFakeTimers();
     const { tools, fetchSpy } = setup(true, 120_000);

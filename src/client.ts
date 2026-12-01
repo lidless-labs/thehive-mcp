@@ -1,6 +1,6 @@
 import { Agent } from "undici";
-import { getStreamableHttpPostBudget } from "@lidless-labs/effect-operator-kit/streamable-http";
 import { parseTheHiveUrl, validateApiKey, type TheHiveConfig } from "./config.js";
+import { getToolCallBudget, stdioToolCallBudget } from "./tool-budget.js";
 import type {
   TheHiveCase,
   TheHiveAlert,
@@ -73,8 +73,8 @@ export class CortexWaitDeadlineError extends Error {
 /** Use one deadline signal for submission, response reads, and polling delays. */
 export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const httpBudget = getStreamableHttpPostBudget();
-  const signal = httpBudget ? AbortSignal.any([controller.signal, httpBudget.signal]) : controller.signal;
+  const callBudget = getToolCallBudget();
+  const signal = callBudget ? AbortSignal.any([controller.signal, callBudget.signal]) : controller.signal;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expiry = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -142,12 +142,13 @@ export class TheHiveClient {
     options: RequestInit = {},
     authenticated = true,
   ): Promise<T> {
-    const httpBudget = getStreamableHttpPostBudget();
-    httpBudget?.remainingMs();
-    const httpSignal = httpBudget?.signal;
-    const externalSignal = options.signal && httpSignal
-      ? AbortSignal.any([options.signal, httpSignal])
-      : options.signal ?? httpSignal;
+    const callBudget = getToolCallBudget();
+    callBudget?.remainingMs();
+    const callSignal = callBudget?.signal;
+    const stdioBudget = stdioToolCallBudget.getStore();
+    const externalSignal = options.signal && callSignal
+      ? AbortSignal.any([options.signal, callSignal])
+      : options.signal ?? callSignal;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeout);
     const forwardAbort = () => {
@@ -173,6 +174,7 @@ export class TheHiveClient {
         ...(this.dispatcher && { dispatcher: this.dispatcher }),
       });
 
+      stdioBudget?.remainingMs();
       externalSignal?.throwIfAborted();
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
@@ -193,6 +195,7 @@ export class TheHiveClient {
           );
         }
         const { text: body, truncated } = await readBodyCapped(response, MAX_RESPONSE_CHARS);
+        stdioBudget?.remainingMs();
         externalSignal?.throwIfAborted();
         if (truncated) {
           throw new SafeResponseError(
