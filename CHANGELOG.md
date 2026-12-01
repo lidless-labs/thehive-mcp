@@ -5,8 +5,8 @@
 ### Changed
 - `thehive_bulk_assign_cases` and `thehive_bulk_close_cases` now require `THEHIVE_ALLOW_DESTRUCTIVE_TOOLS=true`, matching the other tools that change many records at once.
 - Bulk case tools issue at most 5 concurrent upstream requests.
-- JSON tool output uses a 90,000 UTF-8 byte budget and stays parseable when truncated. Oversized arrays are truncated without formatting the full array. The upstream response body limit remains 10 MB.
-- Cortex wait tools use a 50-second deadline and return the job ID when available so polling can resume.
+- Tool results use a 90,000-byte budget measured after JSON serialization. Formatted evidence stays parseable when truncated. Oversized arrays are truncated without formatting the full array. The upstream response body limit remains 10 MB.
+- Cortex wait tools use a 50-second deadline and retain the known job ID and last observed status so polling can resume.
 - Cortex analyzer submissions advertise `destructiveHint: true` for client approval, and all Cortex connector tools advertise `openWorldHint: true`.
 
 ### Fixed
@@ -14,6 +14,7 @@
 - Case tag additions and removals send tag deltas to TheHive so overlapping edits to different tags preserve both changes.
 
 ### Added
+- Optional loopback Streamable HTTP with bearer authentication and a 55-second POST budget.
 - Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 - **`thehive_update_observable`** - Patch an existing observable (IOC, sighted, TLP/PAP, tags, message, similarity) and return the refreshed record
 - **`thehive_list_alert_observables`**, **`thehive_list_alert_comments`**, **`thehive_create_alert_observable`**, and **`thehive_create_alert_comment`** - Read and extend an alert's observables and comments without promoting it to a case

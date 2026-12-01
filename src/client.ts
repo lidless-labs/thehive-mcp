@@ -1,4 +1,5 @@
 import { Agent } from "undici";
+import { getStreamableHttpPostBudget } from "@lidless-labs/effect-operator-kit/streamable-http";
 import { parseTheHiveUrl, validateApiKey, type TheHiveConfig } from "./config.js";
 import type {
   TheHiveCase,
@@ -72,6 +73,8 @@ export class CortexWaitDeadlineError extends Error {
 /** Use one deadline signal for submission, response reads, and polling delays. */
 export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
+  const httpBudget = getStreamableHttpPostBudget();
+  const signal = httpBudget ? AbortSignal.any([controller.signal, httpBudget.signal]) : controller.signal;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expiry = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -81,7 +84,7 @@ export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Pr
     }, CORTEX_WAIT_MS);
   });
   try {
-    return await Promise.race([run(controller.signal), expiry]);
+    return await Promise.race([run(signal), expiry]);
   } finally {
     clearTimeout(timer);
   }
@@ -116,6 +119,10 @@ export class TheHiveClient {
       : new Agent({ connect: { rejectUnauthorized: false } });
   }
 
+  async close(): Promise<void> {
+    await this.dispatcher?.destroy();
+  }
+
   private async request<T>(
     path: string,
     options: RequestInit = {},
@@ -135,9 +142,14 @@ export class TheHiveClient {
     options: RequestInit = {},
     authenticated = true,
   ): Promise<T> {
+    const httpBudget = getStreamableHttpPostBudget();
+    httpBudget?.remainingMs();
+    const httpSignal = httpBudget?.signal;
+    const externalSignal = options.signal && httpSignal
+      ? AbortSignal.any([options.signal, httpSignal])
+      : options.signal ?? httpSignal;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeout);
-    const externalSignal = options.signal;
     const forwardAbort = () => {
       clearTimeout(timeoutId);
       controller.abort(externalSignal?.reason);
@@ -181,6 +193,7 @@ export class TheHiveClient {
           );
         }
         const { text: body, truncated } = await readBodyCapped(response, MAX_RESPONSE_CHARS);
+        externalSignal?.throwIfAborted();
         if (truncated) {
           throw new SafeResponseError(
             `TheHive API response too large (more than ${MAX_RESPONSE_CHARS} characters); narrow the request`,
@@ -1010,7 +1023,12 @@ export class TheHiveClient {
 
   async waitForJob(
     jobId: string,
-    options: { maxAttempts?: number; intervalMs?: number; signal?: AbortSignal } = {},
+    options: {
+      maxAttempts?: number;
+      intervalMs?: number;
+      signal?: AbortSignal;
+      onStatus?: (status: string) => void;
+    } = {},
   ): Promise<TheHiveJob> {
     const maxAttempts = Math.min(Math.max(options.maxAttempts ?? 20, 1), 60);
     const intervalMs = Math.min(Math.max(options.intervalMs ?? 2000, 100), 10000);
@@ -1018,6 +1036,7 @@ export class TheHiveClient {
     const poll = async (signal: AbortSignal) => {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const job = await this.getJob(jobId, signal);
+        if (job.status !== undefined) options.onStatus?.(job.status);
         if (isTerminalJobStatus(job.status)) {
           return job;
         }

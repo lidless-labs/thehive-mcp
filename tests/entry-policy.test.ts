@@ -1,4 +1,7 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { describe, expect, it } from "vitest";
+import { assertToolAnnotations } from "@lidless-labs/effect-operator-kit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -51,6 +54,7 @@ describe("entry point mutation policy", () => {
       await client.connect(transport);
       const { tools } = await client.listTools();
       expect(tools).toHaveLength(57);
+      assertToolAnnotations(new Map(tools.map(({ name, annotations }) => [name, annotations])));
       const annotationsOf = (name: string) => tools.find((tool) => tool.name === name)?.annotations;
       for (const tool of tools) {
         const hasMutationControls = tool.inputSchema.properties?.dryRun !== undefined;
@@ -110,6 +114,70 @@ describe("entry point mutation policy", () => {
       expect(stderr).not.toContain("UNEXPECTED_FETCH");
     } finally {
       await client.close();
+    }
+  });
+
+  it("caps serialized tool results including UTF-8 and JSON escaping", async () => {
+    const fixture = JSON.stringify('\\"🙂');
+    const preload = `globalThis.fetch = async () => Response.json({ description: (${fixture}).repeat(10_000) });`;
+    const packedBin = process.env.THEHIVE_TEST_PACKED_BIN;
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [
+        ...(packedBin ? [] : ["--import", "tsx"]),
+        "--import", `data:text/javascript,${encodeURIComponent(preload)}`,
+        packedBin ?? "src/index.ts",
+      ],
+      env: { THEHIVE_URL: "https://thehive.example.com", THEHIVE_API_KEY: "fixture" },
+    });
+    const client = new Client({ name: "entry-result", version: "0" });
+    try {
+      await client.connect(transport);
+      const result = await client.callTool({ name: "thehive_get_case", arguments: { caseId: "fixture" } });
+      expect(result.isError).not.toBe(true);
+      expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(90_000);
+      expect(JSON.parse((result.content as { text: string }[])[0].text)).toMatchObject({
+        provenance: { trust: "untrusted" }, data: { truncated: true },
+      });
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("starts the opt-in HTTP entry point with bearer authentication", async () => {
+    const packedBin = process.env.THEHIVE_TEST_PACKED_BIN;
+    const token = "example-fixture-token".repeat(2);
+    const child = spawn(process.execPath, [
+      ...(packedBin ? [] : ["--import", "tsx"]), packedBin ?? "src/index.ts",
+    ], {
+      env: {
+        THEHIVE_URL: "https://thehive.example.com", THEHIVE_API_KEY: "fixture",
+        THEHIVE_TRANSPORT: "http", THEHIVE_HTTP_PORT: "0", THEHIVE_HTTP_TOKEN: token,
+      },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    const stopped = once(child, "exit");
+    const signal = AbortSignal.timeout(3_000);
+    try {
+      const [startup] = await once(child.stderr, "data", { signal });
+      const url = String(startup).match(/HTTP listening on (\S+)/)?.[1];
+      expect(url).toBeDefined();
+      const response = await fetch(url!, {
+        method: "POST", signal,
+        headers: {
+          accept: "application/json, text/event-stream", "content-type": "application/json",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "initialize",
+          params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "fixture", version: "0" } },
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ result: { serverInfo: { name: "thehive-mcp" } } });
+    } finally {
+      child.kill();
+      await stopped;
     }
   });
 });

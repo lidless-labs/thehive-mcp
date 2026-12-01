@@ -91,6 +91,12 @@ To enable mutation previews and the raw Query DSL tool, add the flags to `env`:
 
 For Claude Desktop, the config file lives at `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows). Per-harness instructions (Claude Code, Codex CLI, OpenClaw, Hermes) are in [Client setup](#client-setup) below.
 
+### Streamable HTTP
+
+Set `THEHIVE_TRANSPORT=http` to use Streamable HTTP. It listens on `127.0.0.1` at `/mcp`. Set `THEHIVE_HTTP_PORT` to override the default port of `3000`. MCP requests require `Authorization: Bearer <token>`. Set `THEHIVE_HTTP_TOKEN` to a secret of at least 32 characters that differs from `THEHIVE_API_KEY`. <!-- content-guard: allow infrastructure/loopback-ipv4 -->
+
+Each authenticated MCP POST has a 55-second budget shared by request handling, upstream requests, and reply preparation. Deadline, cancellation, and disconnect signals stop cooperative upstream work. Synchronous work and socket delivery are subject to Node.js and SDK scheduling. Tool results are capped at 90,000 serialized UTF-8 bytes on both transports, and Cortex waits use a 50-second wait limit. When the job ID is known, use it with `thehive_get_job` to check the status after a wait.
+
 ## Tools
 
 57 tools across cases, alerts, tasks, observables, Cortex, and more. All 28 mutating tools require operator authority, default to preview, and require explicit confirmation for execution. The 29 read/query tools retain their existing behavior, including the separate raw query flag.
