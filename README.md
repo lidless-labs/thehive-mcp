@@ -40,12 +40,6 @@ Use the TheHive base URL in `THEHIVE_URL` and a TheHive API key in `THEHIVE_API_
 | `THEHIVE_ALLOW_INSECURE_HTTP` | Defaults to `false`. Loopback TheHive URLs may use plain HTTP. Non-loopback TheHive URLs require HTTPS unless this flag is enabled. |
 | `THEHIVE_TIMEOUT` | API request timeout in whole seconds, from 1 to 300. Defaults to 30. |
 
-```mermaid
-flowchart LR
-    Client[MCP client] -->|stdio| Server[thehive-mcp]
-    Server -->|TheHive API requests| API[TheHive API]
-```
-
 [Server transport](src/mcp-server.ts) · [TheHive API client](src/client.ts)
 
 ## Tools
