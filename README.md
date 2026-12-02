@@ -32,7 +32,7 @@ All 28 mutating tools are disabled by default, including record creation, additi
 
 ## Quickstart
 
-Build the MCP server from this repository to use the tools and mutation controls described here. The published `thehive-mcp@1.2.3` comes from an earlier CLI release line and does not provide the mutation preview or confirmation controls on `main`.
+The following source setup builds the server and CLI from this repository.
 
 ```bash
 git clone https://github.com/lidless-labs/thehive-mcp.git
@@ -50,6 +50,19 @@ node dist/index.js
 ```
 
 The server speaks MCP over stdio, so it is meant to be launched by an MCP client rather than run by hand. The client config below is the normal entry point.
+
+### Read-only CLI
+
+The npm package provides `thehivectrl` and its compatibility alias `thehivectl`. Both use the same environment settings as the MCP server.
+
+```bash
+thehivectrl status --json
+thehivectrl cases list --limit 20
+thehivectrl cases get "~123456"
+thehivectrl alerts list --source Wazuh
+```
+
+Use `thehive-mcp` or `thehivectrl mcp` to start the stdio server from an installed package.
 
 ### MCP client config
 
