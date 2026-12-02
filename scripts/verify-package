@@ -1,13 +1,21 @@
 #!/bin/bash
-# Smoke-test the shipped server over stdio with upstream fetch disabled.
+# Install the release tarball and smoke-test the shipped executables.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Extract beneath node_modules so the packed server resolves the CI-installed dependencies.
-pack_dir=$(mktemp -d "$PWD/node_modules/.thehive-package.XXXXXX")
+pack_dir=$(mktemp -d)
 trap 'rm -rf "$pack_dir"' EXIT
 archive=$(npm pack --ignore-scripts --silent --pack-destination "$pack_dir")
-tar -xzf "$pack_dir/$archive" -C "$pack_dir"
-bin=$(node -p 'require(process.argv[1]).bin["thehive-mcp"]' "$pack_dir/package/package.json")
-test -x "$pack_dir/package/$bin"
-THEHIVE_TEST_PACKED_BIN="$pack_dir/package/$bin" npm test -- tests/entry-policy.test.ts
+tar -tzf "$pack_dir/$archive"
+npm install --prefix "$pack_dir" --no-package-lock --omit=dev --ignore-scripts --no-audit --no-fund "$pack_dir/$archive"
+
+bin_dir="$pack_dir/node_modules/.bin"
+manifest="$pack_dir/node_modules/thehive-mcp/package.json"
+version=$(node -p 'require(process.argv[1]).version' "$manifest")
+test "$(node -p 'require(process.argv[1]).bin["thehive-mcp"]' "$manifest")" = "dist/mcp-bin.js"
+for bin in thehivectrl thehivectl; do
+  test "$("$bin_dir/$bin" --version)" = "$version"
+done
+
+THEHIVE_TEST_PACKED_BIN="$bin_dir/thehive-mcp" THEHIVE_TEST_PACKED_MANIFEST="$manifest" \
+  npm test -- tests/entry-policy.test.ts --reporter=verbose

@@ -2,18 +2,22 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-02
+
 ### Changed
-- `thehive_bulk_assign_cases` and `thehive_bulk_close_cases` now require `THEHIVE_ALLOW_DESTRUCTIVE_TOOLS=true`, matching the other tools that change many records at once.
+- Every MCP mutation requires operator opt-in. Calls preview by default and execute only with `dryRun: false` and `confirm: true`.
 - Bulk case tools issue at most 5 concurrent upstream requests.
 - JSON tool output uses a 90,000 UTF-8 byte budget and stays parseable when truncated. Oversized arrays are truncated without formatting the full array. The upstream response body limit remains 10 MB.
 - Cortex wait tools use a 50-second deadline and return the job ID when available so polling can resume.
 - Cortex analyzer submissions advertise `destructiveHint: true` for client approval, and all Cortex connector tools advertise `openWorldHint: true`.
 
 ### Fixed
+- The MCP handshake reports the installed package version. CI checks the installed executable and all 57 tool names on Node 20 and Node 22.
 - Case, alert, and observable tools accept TLP 2.0 Red (`4`).
 - Case tag additions and removals send tag deltas to TheHive so overlapping edits to different tags preserve both changes.
 
 ### Added
+- Restored the `thehivectrl` and `thehivectl` aliases for read-only CLI commands and the dedicated `thehive-mcp` stdio executable.
 - Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 - **`thehive_update_observable`** - Patch an existing observable (IOC, sighted, TLP/PAP, tags, message, similarity) and return the refreshed record
 - **`thehive_list_alert_observables`**, **`thehive_list_alert_comments`**, **`thehive_create_alert_observable`**, and **`thehive_create_alert_comment`** - Read and extend an alert's observables and comments without promoting it to a case
@@ -21,7 +25,7 @@
 - **`thehive_list_responders`**, **`thehive_run_responder`**, and **`thehive_list_actions`** - Cortex responder support. `thehive_run_responder` is gated behind `THEHIVE_ALLOW_DESTRUCTIVE_TOOLS`
 
 ### Documentation
-- Rewrote `README.md` to the OSS adoption standard: a what/why/how lede, an MCP client config block, a website link, and "Why not the REST API / a generic bridge?" and "What thehive-mcp is not" sections. The 47-tool list is unchanged and still matches the source.
+- Updated the README with MCP client configuration examples and a list of all 57 tools.
 - Added `CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md`.
 - Added GitHub issue templates (bug, feature) with a `config.yml` that routes security reports privately, and a pull request template.
 

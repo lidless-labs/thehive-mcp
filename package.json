@@ -1,11 +1,13 @@
 {
   "name": "thehive-mcp",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "MCP server for TheHive security incident response platform",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "thehive-mcp": "dist/index.js"
+    "thehivectrl": "dist/cli.js",
+    "thehivectl": "dist/cli.js",
+    "thehive-mcp": "dist/mcp-bin.js"
   },
   "scripts": {
     "build": "tsup",
@@ -35,7 +37,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lidless-labs/thehive-mcp.git"
+    "url": "https://github.com/lidless-labs/thehive-mcp"
   },
   "homepage": "https://github.com/lidless-labs/thehive-mcp#readme",
   "bugs": {
