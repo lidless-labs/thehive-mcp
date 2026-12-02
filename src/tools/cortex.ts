@@ -6,7 +6,7 @@ import {
   withCortexWaitDeadline,
   type TheHiveClient,
 } from "../client.js";
-import { formatJson } from "./output.js";
+import { formatJobResult, formatJson } from "./output.js";
 import {
   DESTRUCTIVE_OPEN_WORLD,
   READ_ONLY_OPEN_WORLD,
@@ -184,6 +184,7 @@ export function registerCortexTools(
     DESTRUCTIVE_OPEN_WORLD,
     async ({ analyzerId, cortexId, observableId, maxAttempts, intervalMs }) => {
       let jobId: string | undefined;
+      let status: string | undefined;
       try {
         const { started, completed } = await withCortexWaitDeadline(async (signal) => {
           const started = await client.runAnalyzer(analyzerId, cortexId, observableId, signal);
@@ -191,19 +192,20 @@ export function registerCortexTools(
             throw new Error("Analyzer job did not return a job ID. Do not resubmit before checking for an existing job.");
           }
           jobId = started._id;
-          const completed = await client.waitForJob(jobId, { maxAttempts, intervalMs, signal });
+          status = started.status;
+          const completed = await client.waitForJob(jobId, {
+            maxAttempts, intervalMs, signal, onStatus: (value) => { status = value; },
+          });
           return { started, completed };
         });
         return {
           content: [
             {
               type: "text" as const,
-              text: formatJson(
-                {
-                  started,
-                  completed,
-                  summary: summarizeJob(completed),
-                },
+              text: formatJobResult(
+                { started, completed, summary: summarizeJob(completed) },
+                started._id,
+                completed.status,
               ),
             },
           ],
@@ -213,7 +215,7 @@ export function registerCortexTools(
           return {
             isError: true,
             content: [{ type: "text" as const, text: formatJson({
-              outcome: "uncertain", started: { _id: jobId },
+              outcome: "uncertain", started: { _id: jobId }, status,
               note: "Analyzer submission succeeded but completion could not be verified. Do not resubmit. Inspect the existing job with thehive_get_job or thehive_wait_for_job.",
             }) }],
           };
@@ -298,23 +300,26 @@ export function registerCortexTools(
     },
     READ_ONLY_OPEN_WORLD,
     async ({ jobId, maxAttempts, intervalMs }) => {
+      let status: string | undefined;
       try {
-        const job = await client.waitForJob(jobId, { maxAttempts, intervalMs });
+        const job = await client.waitForJob(jobId, {
+          maxAttempts, intervalMs, onStatus: (value) => { status = value; },
+        });
         return {
           content: [
             {
               type: "text" as const,
-              text: formatJson(job),
+              text: formatJobResult(job, jobId, job.status),
             },
           ],
         };
       } catch (error) {
-        if (error instanceof CortexWaitDeadlineError) {
+        if (error instanceof CortexWaitDeadlineError || error instanceof TheHiveRequestTimeoutError || status !== undefined) {
           return {
             isError: true,
             content: [{ type: "text" as const, text: formatJson({
-              jobId,
-              note: "The Cortex wait deadline expired. Use thehive_get_job or thehive_wait_for_job to resume with this job ID.",
+              jobId, status,
+              note: "The Cortex job did not reach a verified terminal status. Use thehive_get_job or thehive_wait_for_job to resume with this job ID.",
             }) }],
           };
         }
