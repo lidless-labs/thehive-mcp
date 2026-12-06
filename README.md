@@ -98,6 +98,37 @@ The case and alert list tools accept up to 500 results per call. The CLI's case 
 
 [Mutation gates](src/tools/safety.ts) · [Raw query gate](src/tools/query.ts) · [Result provenance](src/tools/output.ts) · [Resources](src/resources.ts)
 
+## Why not thehive4py or raw API scripts?
+
+| Approach | Case and alert workflow | Write safety for AI agents | Local CLI included |
+| --- | --- | --- | --- |
+| **thehive-mcp** | Typed MCP tools for cases, alerts, tasks, observables, and Cortex jobs | Irreversible actions confirm-gated and disabled by default | Yes (`thehivectrl`) |
+| `thehive4py` | Full Python SDK for custom automation | Caller must enforce guardrails | No |
+| TheHive 5 Web UI | Rich analyst console | Human click-driven | No |
+
+Use `thehive4py` when building custom Python SOAR services. Use `thehive-mcp` when you want Claude, Cursor, Codex, or shell scripts (`thehivectrl`) to triage alerts, inspect cases, and enrich observables in TheHive 5 with explicit write gates.
+
+## FAQ
+
+**Which TheHive version does `thehive-mcp` target?**
+TheHive 5 REST API (`/api/v1`).
+
+**Can an agent close or delete cases accidentally?**
+No. Write operations require explicit opt-in and destructive actions stay confirm-gated.
+
+**Does `thehive-mcp` work alongside `cortex-mcp`?**
+Yes. Use `thehive-mcp` for cases, alerts, tasks, and observables, and pair it with `cortex-mcp` when you want direct standalone Cortex analyzer and responder orchestration.
+
+## Part of Lidless Labs
+
+`thehive-mcp` is maintained by [Lidless Labs](https://lidless.dev) ([GitHub](https://github.com/lidless-labs)). Related SOC and IR tools:
+
+- [cortex-mcp](https://github.com/lidless-labs/cortex-mcp) - Cortex observable analysis and confirm-gated responders over MCP
+- [wazuh-mcp](https://github.com/lidless-labs/wazuh-mcp) - read-only Wazuh SIEM/XDR alerts, agents, and CVE queries over MCP
+- [misp-mcp](https://github.com/lidless-labs/misp-mcp) - MISP threat intelligence search and IOC correlation over MCP
+- [hotwash](https://github.com/lidless-labs/hotwash) - interactive incident-response runbooks with step-by-step execution and MCP
+- [soc-stack](https://github.com/lidless-labs/soc-stack) - one-command Proxmox SOC lab with Wazuh, TheHive, Cortex, MISP, Zeek, and Suricata
+
 ## Development
 
 Run these commands from a source checkout. The verifier runs type checking, offline tests, and the build. `npm run dev` starts the stdio server from TypeScript with the environment above. [Verification script](scripts/verify) · [Development commands](package.json)

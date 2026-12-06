@@ -1,6 +1,6 @@
 {
   "name": "thehive-mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "MCP server for TheHive security incident response platform",
   "type": "module",
   "main": "dist/index.js",
@@ -31,7 +31,14 @@
     "threat-intelligence",
     "automation",
     "case-management",
-    "incident-management"
+    "incident-management",
+    "thehive-mcp",
+    "soar",
+    "blue-team",
+    "dfir",
+    "mcp-server",
+    "claude-code",
+    "lidless-labs"
   ],
   "author": "Solomon Neas <me@solomonneas.dev>",
   "license": "MIT",
@@ -63,5 +70,6 @@
     "tsx": "^4.0.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
-  }
+  },
+  "mcpName": "io.github.lidless-labs/thehive-mcp"
 }
