@@ -1,9 +1,70 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assertToolAnnotations } from "@lidless-labs/effect-operator-kit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const expectedTools = [
+  "thehive_add_case_tags",
+  "thehive_assign_case",
+  "thehive_bulk_assign_cases",
+  "thehive_bulk_close_cases",
+  "thehive_case_timeline_summary",
+  "thehive_close_case",
+  "thehive_create_alert",
+  "thehive_create_alert_comment",
+  "thehive_create_alert_observable",
+  "thehive_create_case",
+  "thehive_create_comment",
+  "thehive_create_observable",
+  "thehive_create_observable_bulk",
+  "thehive_create_task",
+  "thehive_create_task_log",
+  "thehive_delete_alert",
+  "thehive_delete_case",
+  "thehive_get_alert",
+  "thehive_get_case",
+  "thehive_get_current_user",
+  "thehive_get_job",
+  "thehive_get_observable",
+  "thehive_get_observable_enrichment_options",
+  "thehive_get_similar_alerts",
+  "thehive_get_similar_cases",
+  "thehive_get_task",
+  "thehive_list_actions",
+  "thehive_list_alert_comments",
+  "thehive_list_alert_observables",
+  "thehive_list_alerts",
+  "thehive_list_analyzers",
+  "thehive_list_case_templates",
+  "thehive_list_cases",
+  "thehive_list_comments",
+  "thehive_list_observables",
+  "thehive_list_responders",
+  "thehive_list_task_logs",
+  "thehive_list_tasks",
+  "thehive_list_users",
+  "thehive_merge_cases",
+  "thehive_promote_alert",
+  "thehive_query",
+  "thehive_remove_case_tags",
+  "thehive_run_analyzer",
+  "thehive_run_analyzer_and_wait",
+  "thehive_run_responder",
+  "thehive_search_cases",
+  "thehive_search_observables",
+  "thehive_set_case_flag",
+  "thehive_status",
+  "thehive_summarize_job_report",
+  "thehive_update_alert",
+  "thehive_update_case",
+  "thehive_update_case_custom_fields",
+  "thehive_update_observable",
+  "thehive_update_task",
+  "thehive_wait_for_job",
+];
 
 // Exercise the real entry point with all HTTP replaced inside the child process.
 // The tool schema supplies the inventory. No incident instance or socket is used.
@@ -34,14 +95,12 @@ describe("entry point mutation policy", () => {
   it.each(["disabled", "preview", "unconfirmed"])("enforces %s for every advertised mutation", async (mode) => {
     const preload = "globalThis.fetch=async()=>{process.stderr.write('UNEXPECTED_FETCH\\n');throw new Error('offline test transport')};";
     const packedBin = process.env.THEHIVE_TEST_PACKED_BIN;
+    const preloadUrl = `data:text/javascript,${encodeURIComponent(preload)}`;
     const transport = new StdioClientTransport({
-      command: process.execPath,
-      args: [
-        ...(packedBin ? [] : ["--import", "tsx"]),
-        "--import", `data:text/javascript,${encodeURIComponent(preload)}`,
-        packedBin ?? "src/index.ts",
-      ],
+      command: packedBin ?? process.execPath,
+      args: packedBin ? [] : ["--import", "tsx", "--import", preloadUrl, "src/index.ts"],
       env: {
+        ...(packedBin ? { NODE_OPTIONS: `--import=${preloadUrl}` } : {}),
         THEHIVE_URL: "https://thehive.example.com", THEHIVE_API_KEY: "fixture",
         ...(mode === "disabled" ? {} : { THEHIVE_ALLOW_DESTRUCTIVE_TOOLS: "true" }),
       },
@@ -53,8 +112,20 @@ describe("entry point mutation policy", () => {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(57);
       assertToolAnnotations(new Map(tools.map(({ name, annotations }) => [name, annotations])));
+      expect(tools.map(({ name }) => name).sort()).toEqual(expectedTools);
+      if (packedBin && mode === "disabled") {
+        const manifestPath = process.env.THEHIVE_TEST_PACKED_MANIFEST;
+        if (!manifestPath) throw new Error("Installed package manifest path is required");
+        const installed = JSON.parse(readFileSync(manifestPath, "utf8"));
+        const source = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+        expect(installed.version).toBe(source.version);
+        expect(client.getServerVersion()).toMatchObject({
+          name: installed.name,
+          version: installed.version,
+        });
+        console.log(`Installed MCP announced ${client.getServerVersion()?.version} with ${tools.length} tools`);
+      }
       const annotationsOf = (name: string) => tools.find((tool) => tool.name === name)?.annotations;
       for (const tool of tools) {
         const hasMutationControls = tool.inputSchema.properties?.dryRun !== undefined;

@@ -27,12 +27,12 @@ import { registerPrompts } from "./prompts.js";
 
 const require = createRequire(import.meta.url);
 const packageJson = require("../package.json") as { version?: string };
-const serverVersion = packageJson.version ?? "0.0.0";
+export const packageVersion = packageJson.version ?? "0.0.0";
 
 export function createTheHiveServer(config: TheHiveConfig, client: TheHiveClient): McpServer {
   const server = new McpServer({
     name: "thehive-mcp",
-    version: serverVersion,
+    version: packageVersion,
     description:
       "MCP server for TheHive - security incident response platform. Provides tools for managing cases, alerts, tasks, observables, and incident response workflows.",
   });
