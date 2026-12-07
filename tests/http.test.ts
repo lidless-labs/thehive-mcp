@@ -18,8 +18,8 @@ const protocolVersion = "2025-03-26";
 const createTheHiveHttpServer = (settings: typeof config, environment: NodeJS.ProcessEnv) =>
   createStreamableHttpServer(theHiveHttpOptions(settings, environment));
 
-async function open() {
-  const server = await createTheHiveHttpServer(config, env);
+async function open(settings = config) {
+  const server = await createTheHiveHttpServer(settings, env);
   const headers = new Headers({
     accept: "application/json, text/event-stream",
     "content-type": "application/json",
@@ -157,6 +157,43 @@ describe("TheHive Streamable HTTP", () => {
       await reply;
       await vi.waitFor(() => expect(upstreamSignal?.aborted).toBe(true));
     } finally {
+      await server.close();
+    }
+  });
+
+  it("returns a known analyzer job ID when request handling consumes part of the POST budget", async () => {
+    const { server, post } = await open({ ...config, allowDestructiveTools: true });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const parse = JSON.parse.bind(JSON);
+    vi.spyOn(JSON, "parse").mockImplementationOnce((text, reviver) => {
+      vi.advanceTimersByTime(10_000);
+      return parse(text, reviver);
+    });
+    let markPolling!: () => void;
+    const polling = new Promise<void>((resolve) => { markPolling = resolve; });
+    const upstream = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ _id: "~job", status: "InProgress" }))
+      .mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+        const signal = options?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        markPolling();
+      }));
+    vi.stubGlobal("fetch", upstream);
+
+    try {
+      const pending = post("tools/call", {
+        name: "thehive_run_analyzer_and_wait",
+        arguments: { analyzerId: "fixture", cortexId: "fixture", observableId: "fixture", dryRun: false, confirm: true },
+      }, 2);
+      await polling;
+      await vi.advanceTimersByTimeAsync(45_000);
+      const reply = await (await pending).json();
+      expect(reply).toMatchObject({ id: 2, result: { isError: true, content: [{ type: "text" }] } });
+      expect(parse(reply.result.content[0].text).data).toMatchObject({
+        started: { _id: "~job" }, status: "InProgress",
+      });
+    } finally {
+      vi.useRealTimers();
       await server.close();
     }
   });

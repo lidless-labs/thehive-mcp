@@ -63,6 +63,7 @@ export class TheHiveRequestTimeoutError extends SafeResponseError {
 }
 
 const CORTEX_WAIT_MS = 50_000;
+const CORTEX_REPLY_RESERVE_MS = 1_000;
 
 export class CortexWaitDeadlineError extends Error {
   constructor() {
@@ -72,8 +73,14 @@ export class CortexWaitDeadlineError extends Error {
 
 /** Use one deadline signal for submission, response reads, and polling delays. */
 export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
   const callBudget = getToolCallBudget();
+  // Leave time to return the job ID even if the transport spent time before dispatch.
+  const waitMs = callBudget
+    ? Math.min(CORTEX_WAIT_MS, Math.floor(callBudget.remainingMs()) - CORTEX_REPLY_RESERVE_MS)
+    : CORTEX_WAIT_MS;
+  if (waitMs <= 0) throw new CortexWaitDeadlineError();
+
+  const controller = new AbortController();
   const signal = callBudget ? AbortSignal.any([controller.signal, callBudget.signal]) : controller.signal;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expiry = new Promise<never>((_resolve, reject) => {
@@ -81,7 +88,7 @@ export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Pr
       const error = new CortexWaitDeadlineError();
       controller.abort(error);
       reject(error);
-    }, CORTEX_WAIT_MS);
+    }, waitMs);
   });
   try {
     return await Promise.race([run(signal), expiry]);

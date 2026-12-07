@@ -8,6 +8,10 @@ trap 'rm -rf "$pack_dir"' EXIT
 archive=$(npm pack --ignore-scripts --silent --pack-destination "$pack_dir")
 tar -tzf "$pack_dir/$archive"
 npm install --prefix "$pack_dir" --no-package-lock --omit=dev --ignore-scripts --no-audit --no-fund "$pack_dir/$archive"
+if test -e "$pack_dir/node_modules/@lidless-labs/effect-operator-kit"; then
+  echo 'The installed tarball must not depend on building effect-operator-kit from Git.' >&2
+  exit 1
+fi
 
 bin_dir="$pack_dir/node_modules/.bin"
 manifest="$pack_dir/node_modules/thehive-mcp/package.json"
