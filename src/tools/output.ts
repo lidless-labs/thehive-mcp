@@ -21,30 +21,50 @@ function document(data: unknown): string {
   return escapeJson(JSON.stringify({ provenance, data: data ?? null }, null, 2));
 }
 
+const toolResultOverhead = Buffer.byteLength(JSON.stringify({
+  content: [{ type: "text", text: "" }], isError: false,
+}));
+
+function serializedTextBytes(text: string): number {
+  return Buffer.byteLength(JSON.stringify(text)) - 2; // exclude the string's quotes
+}
+
 /** Serialize upstream evidence with provenance and a bounded, parseable payload. */
 export function formatJson(value: unknown, maxBytes: number = MAX_OUTPUT_BYTES): string {
-  return formatJsonDocument(value, maxBytes);
+  return formatDocument(value, Math.min(maxBytes, MAX_OUTPUT_BYTES - toolResultOverhead), true);
+}
+
+/** Preserve the job handle and status when the full report will not fit on the wire. */
+export function formatJobResult(value: unknown, jobId: string, status?: string): string {
+  const text = document(value);
+  const limit = MAX_OUTPUT_BYTES - toolResultOverhead;
+  if (Buffer.byteLength(text) <= limit && serializedTextBytes(text) <= limit) return text;
+  return formatJson({ truncated: true, jobId, status, note: "Job report exceeds the output limit." });
 }
 
 /** Keep the trust boundary intact when truncating tool or resource data. */
 export function formatJsonDocument(value: unknown, maxBytes: number = MAX_OUTPUT_BYTES): string {
-  const limit = Math.min(maxBytes, MAX_OUTPUT_BYTES);
-  if (Array.isArray(value)) return formatArray(value, limit);
+  return formatDocument(value, Math.min(maxBytes, MAX_OUTPUT_BYTES), false);
+}
+
+function formatDocument(value: unknown, limit: number, serialized: boolean): string {
+  const measure = serialized ? serializedTextBytes : Buffer.byteLength;
+  if (Array.isArray(value)) return formatArray(value, limit, measure, serialized ? 2 : 1);
 
   const text = document(value);
-  if (Buffer.byteLength(text) <= limit) return text;
+  if (Buffer.byteLength(text) <= limit && (!serialized || measure(text) <= limit)) return text;
   return document({ truncated: true, characters: text.length, note: "output truncated: Value exceeds the output limit." });
 }
 
-function formatArray(items: unknown[], limit: number): string {
+function formatArray(items: unknown[], limit: number, measure: (text: string) => number, breakBytes: number): string {
   const full = document([]);
   const envelope = (returned: number) => document({
     truncated: true, note: "output truncated", total: items.length, returned, items: [],
   });
 
   const serialized: string[] = [];
-  let fullBytes = Buffer.byteLength(full);
-  let truncatedBytes = Buffer.byteLength(envelope(0));
+  let fullBytes = measure(full);
+  let truncatedBytes = measure(envelope(0));
   let returned = 0;
 
   for (let index = 0; index < items.length; index++) {
@@ -52,15 +72,15 @@ function formatArray(items: unknown[], limit: number): string {
     if (Buffer.byteLength(json) > limit - fullBytes) break;
     const escaped = escapeJson(json);
     const lines = escaped.split("\n").length;
-    const bytes = Buffer.byteLength(escaped);
+    const bytes = measure(escaped);
 
     // Replacing [] adds the first newline and the closing bracket's indentation.
     // Further items only add a comma and newline between elements.
-    fullBytes += bytes + 4 * lines + (index === 0 ? 4 : 2);
+    fullBytes += bytes + 4 * lines + breakBytes + (index === 0 ? breakBytes + 2 : 1);
     if (fullBytes > limit) break;
     serialized.push(escaped);
 
-    truncatedBytes += bytes + 6 * lines + (index === 0 ? 6 : 2);
+    truncatedBytes += bytes + 6 * lines + breakBytes + (index === 0 ? breakBytes + 4 : 1);
     const count = index + 1;
     if (truncatedBytes + String(count).length - 1 <= limit) returned = count;
   }

@@ -1,5 +1,6 @@
 import { Agent } from "undici";
 import { parseTheHiveUrl, validateApiKey, type TheHiveConfig } from "./config.js";
+import { getToolCallBudget, stdioToolCallBudget } from "./tool-budget.js";
 import type {
   TheHiveCase,
   TheHiveAlert,
@@ -62,6 +63,7 @@ export class TheHiveRequestTimeoutError extends SafeResponseError {
 }
 
 const CORTEX_WAIT_MS = 50_000;
+const CORTEX_REPLY_RESERVE_MS = 1_000;
 
 export class CortexWaitDeadlineError extends Error {
   constructor() {
@@ -71,17 +73,25 @@ export class CortexWaitDeadlineError extends Error {
 
 /** Use one deadline signal for submission, response reads, and polling delays. */
 export async function withCortexWaitDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const callBudget = getToolCallBudget();
+  // Leave time to return the job ID even if the transport spent time before dispatch.
+  const waitMs = callBudget
+    ? Math.min(CORTEX_WAIT_MS, Math.floor(callBudget.remainingMs()) - CORTEX_REPLY_RESERVE_MS)
+    : CORTEX_WAIT_MS;
+  if (waitMs <= 0) throw new CortexWaitDeadlineError();
+
   const controller = new AbortController();
+  const signal = callBudget ? AbortSignal.any([controller.signal, callBudget.signal]) : controller.signal;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expiry = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       const error = new CortexWaitDeadlineError();
       controller.abort(error);
       reject(error);
-    }, CORTEX_WAIT_MS);
+    }, waitMs);
   });
   try {
-    return await Promise.race([run(controller.signal), expiry]);
+    return await Promise.race([run(signal), expiry]);
   } finally {
     clearTimeout(timer);
   }
@@ -116,6 +126,10 @@ export class TheHiveClient {
       : new Agent({ connect: { rejectUnauthorized: false } });
   }
 
+  async close(): Promise<void> {
+    await this.dispatcher?.destroy();
+  }
+
   private async request<T>(
     path: string,
     options: RequestInit = {},
@@ -135,9 +149,15 @@ export class TheHiveClient {
     options: RequestInit = {},
     authenticated = true,
   ): Promise<T> {
+    const callBudget = getToolCallBudget();
+    callBudget?.remainingMs();
+    const callSignal = callBudget?.signal;
+    const stdioBudget = stdioToolCallBudget.getStore();
+    const externalSignal = options.signal && callSignal
+      ? AbortSignal.any([options.signal, callSignal])
+      : options.signal ?? callSignal;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.timeout);
-    const externalSignal = options.signal;
     const forwardAbort = () => {
       clearTimeout(timeoutId);
       controller.abort(externalSignal?.reason);
@@ -161,6 +181,7 @@ export class TheHiveClient {
         ...(this.dispatcher && { dispatcher: this.dispatcher }),
       });
 
+      stdioBudget?.remainingMs();
       externalSignal?.throwIfAborted();
       if (!response.ok) {
         void response.body?.cancel().catch(() => undefined);
@@ -181,6 +202,8 @@ export class TheHiveClient {
           );
         }
         const { text: body, truncated } = await readBodyCapped(response, MAX_RESPONSE_CHARS);
+        stdioBudget?.remainingMs();
+        externalSignal?.throwIfAborted();
         if (truncated) {
           throw new SafeResponseError(
             `TheHive API response too large (more than ${MAX_RESPONSE_CHARS} characters); narrow the request`,
@@ -1010,7 +1033,12 @@ export class TheHiveClient {
 
   async waitForJob(
     jobId: string,
-    options: { maxAttempts?: number; intervalMs?: number; signal?: AbortSignal } = {},
+    options: {
+      maxAttempts?: number;
+      intervalMs?: number;
+      signal?: AbortSignal;
+      onStatus?: (status: string) => void;
+    } = {},
   ): Promise<TheHiveJob> {
     const maxAttempts = Math.min(Math.max(options.maxAttempts ?? 20, 1), 60);
     const intervalMs = Math.min(Math.max(options.intervalMs ?? 2000, 100), 10000);
@@ -1018,6 +1046,7 @@ export class TheHiveClient {
     const poll = async (signal: AbortSignal) => {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const job = await this.getJob(jobId, signal);
+        if (job.status !== undefined) options.onStatus?.(job.status);
         if (isTerminalJobStatus(job.status)) {
           return job;
         }

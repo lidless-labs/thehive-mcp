@@ -1,6 +1,7 @@
 import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { stdioToolCallBudget } from "../tool-budget.js";
 import { formatJson } from "./output.js";
 
 export interface ToolSafetyOptions {
@@ -105,16 +106,21 @@ export function registerTool<Args extends z.ZodRawShape>(
   annotations: ToolAnnotations,
   handler: (args: z.output<z.ZodObject<Args>>) => Promise<CallToolResult>,
 ) {
+  const withBudget = <Input>(operation: (args: Input) => Promise<CallToolResult>) =>
+    (args: Input, extra?: { signal: AbortSignal }) => {
+      const budget = stdioToolCallBudget.getStore();
+      return budget ? budget.run(() => operation(args), extra?.signal) : operation(args);
+    };
   // Bridge Zod 4 inference to the SDK callback conditional supporting Zod 3 and 4.
   if (readTools.has(name)) {
-    return server.tool(name, description, schema, annotations, handler as unknown as ToolCallback<Args>);
+    return server.tool(name, description, schema, annotations, withBudget(handler) as unknown as ToolCallback<Args>);
   }
   return server.tool(
     name,
     `${description} Requires operator authority (THEHIVE_ALLOW_DESTRUCTIVE_TOOLS=true). Preview by default. Execution requires dryRun=false and confirm=true after approval.`,
     { ...schema, ...mutationControls },
     { ...annotations, readOnlyHint: false },
-    (async (args: z.output<z.ZodObject<Args>> & { dryRun?: boolean; confirm?: boolean }) => {
+    withBudget(async (args: z.output<z.ZodObject<Args>> & { dryRun?: boolean; confirm?: boolean }) => {
       const { dryRun, confirm, ...operation } = args;
       const preflight = mutationPreflight(name, options, { dryRun, confirm }, operation);
       if (preflight) return preflight;

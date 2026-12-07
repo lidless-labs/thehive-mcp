@@ -1,53 +1,18 @@
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import { ADDITIVE, annotate } from "@lidless-labs/effect-operator-kit";
 
-/** Reads data only; repeatable with no side effects. */
-export const READ_ONLY: ToolAnnotations = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-};
+export { DESTRUCTIVE, READ_ONLY } from "@lidless-labs/effect-operator-kit";
 
 /** Creates new records; repeating the call creates another record. */
-export const CREATE: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: false,
-  openWorldHint: false,
-};
+export const CREATE = ADDITIVE;
 
 /** Adds data without overwriting; repeating the call has no further effect. */
-export const ADDITIVE_IDEMPOTENT: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-};
+export const ADDITIVE_IDEMPOTENT = annotate({ destructive: false, idempotent: true });
 
 /** Overwrites or removes existing fields; repeating the call has no further effect. */
-export const UPDATE: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: true,
-  openWorldHint: false,
-};
-
-/** Deletes, merges, or promotes records and is not safely repeatable. */
-export const DESTRUCTIVE: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: false,
-  openWorldHint: false,
-};
+export const UPDATE = annotate({ destructive: true, idempotent: true });
 
 /** Reads data through an external integration such as the Cortex connector. */
-export const READ_ONLY_OPEN_WORLD: ToolAnnotations = {
-  ...READ_ONLY,
-  openWorldHint: true,
-};
+export const READ_ONLY_OPEN_WORLD = annotate({ readOnly: true, openWorld: true });
 
 /** Submits work to an external integration that may disclose data or cause side effects. */
-export const DESTRUCTIVE_OPEN_WORLD: ToolAnnotations = {
-  ...DESTRUCTIVE,
-  openWorldHint: true,
-};
+export const DESTRUCTIVE_OPEN_WORLD = annotate({ destructive: true, openWorld: true });

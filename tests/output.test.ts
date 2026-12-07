@@ -55,7 +55,12 @@ it.each([formatJson, formatJsonDocument])("budgets escaped UTF-8 and keeps a who
   expect(Buffer.byteLength(text)).toBeLessThanOrEqual(90_000);
   expect(provenance.trust).toBe("untrusted");
   expect(data).toMatchObject({ truncated: true, total: items.length });
-  expect(data.returned).toBe(13);
+  if (format === formatJson) {
+    expect(Buffer.byteLength(JSON.stringify({ content: [{ type: "text", text }] }))).toBeLessThanOrEqual(90_000);
+    expect(data.returned).toBe(11);
+  } else {
+    expect(data.returned).toBe(13);
+  }
   expect(data.items).toEqual(items.slice(0, data.returned));
   expect(text).not.toMatch(/[<>&]/);
 });

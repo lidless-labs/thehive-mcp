@@ -255,6 +255,18 @@ describe("Cortex wait deadlines", () => {
     dryRun: false, confirm: true,
   };
 
+  it("keeps the terminal status and job ID when a report is too large", async () => {
+    const { tools, fetchSpy } = setup(true);
+    fetchSpy.mockResolvedValueOnce(Response.json({ _id: "~job", status: "InProgress" }));
+    fetchSpy.mockResolvedValueOnce(Response.json({
+      _id: "~job", status: "Success", report: { note: "🙂".repeat(30_000) },
+    }));
+    const result = await tools.get("thehive_run_analyzer_and_wait")(analyzerArgs);
+    expect(JSON.parse(result.content[0].text).data).toMatchObject({
+      truncated: true, jobId: "~job", status: "Success",
+    });
+  });
+
   it("ends read-only polling when its 50-second budget expires during a sleep", async () => {
     vi.useFakeTimers();
     const { tools, fetchSpy } = setup(false, 120_000);
@@ -269,8 +281,29 @@ describe("Cortex wait deadlines", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(settled).toBe(true);
     expect(await result).toMatchObject({ isError: true });
-    expect(JSON.parse((await result).content[0].text).data.jobId).toBe("~job");
+    expect(JSON.parse((await result).content[0].text).data).toMatchObject({
+      jobId: "~job", status: "InProgress",
+    });
     expect(fetchSpy).toHaveBeenCalledTimes(6);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([undefined, "InProgress"])("retains the job ID when a poll times out after status %s", async (status) => {
+    vi.useFakeTimers();
+    const { tools, fetchSpy } = setup(false);
+    if (status) fetchSpy.mockResolvedValueOnce(Response.json({ _id: "~upstream", status }));
+    fetchSpy.mockImplementationOnce(async (_url: string, { signal }: RequestInit) => new Promise((_resolve, reject) => {
+      signal!.addEventListener("abort", () => reject(signal!.reason), { once: true });
+    }));
+    const result = tools.get("thehive_wait_for_job")({ jobId: "~supplied", intervalMs: 100 });
+
+    await vi.advanceTimersByTimeAsync(config.timeout + (status ? 100 : 0));
+    const reply = await result;
+    expect(reply.isError).toBe(true);
+    const { data } = JSON.parse(reply.content[0].text);
+    expect(data.jobId).toBe("~supplied");
+    expect(data.status).toBe(status);
+    expect(fetchSpy).toHaveBeenCalledTimes(status ? 2 : 1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -301,7 +334,7 @@ describe("Cortex wait deadlines", () => {
     expect(await result).toMatchObject({ isError: true });
     const { provenance, data } = JSON.parse((await result).content[0].text);
     expect(provenance.trust).toBe("untrusted");
-    expect(data).toMatchObject({ outcome: "uncertain", started: { _id: "~job" } });
+    expect(data).toMatchObject({ outcome: "uncertain", started: { _id: "~job" }, status: "InProgress" });
     expect(data.note).toContain("Do not resubmit");
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);

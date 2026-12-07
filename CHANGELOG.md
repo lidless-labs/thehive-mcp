@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Optional loopback Streamable HTTP with bearer authentication.
+
+### Changed
+- MCP tool calls share a 55-second deadline across upstream requests and reply preparation.
+- Tool results use a 90,000 UTF-8 byte budget after JSON serialization.
+- Cortex waits retain known job IDs and the last observed status so polling can resume.
+
 ## [2.0.0] - 2026-12-02
 
 ### Changed

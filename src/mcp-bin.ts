@@ -1,7 +1,8 @@
 import { serveMcp } from "./mcp-server.js";
 import { safeCaughtErrorMessage } from "./safe-error.js";
 
-serveMcp().catch((error: unknown) => {
-  console.error("Fatal error:", safeCaughtErrorMessage(error, "Unexpected error", [process.env.THEHIVE_API_KEY?.trim() ?? ""]));
+serveMcp(process.env.THEHIVE_TRANSPORT?.trim() || "stdio").catch((error: unknown) => {
+  const secrets = [process.env.THEHIVE_API_KEY?.trim() ?? "", process.env.THEHIVE_HTTP_TOKEN?.trim() ?? ""];
+  console.error("Fatal error:", safeCaughtErrorMessage(error, "Unexpected error", secrets));
   process.exitCode = 1;
 });

@@ -8,6 +8,8 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   dts: true,
+  // Bundle the pinned Git dependency so consumers never need its prepare script.
+  noExternal: ["@lidless-labs/effect-operator-kit"],
   banner: {
     js: "#!/usr/bin/env node",
   },
